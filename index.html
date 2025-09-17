@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gravitational Physics — Black Holes & Wormholes</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg1:#050617; --bg2:#071023; --panel: rgba(255,255,255,0.04);
+    --accent:#66d9ff; --accent2:#00b8ff; --muted:#9fc9df;
+    --danger:#ff6b6b; --warning:#ffd93d;
+  }
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg1),var(--bg2));font-family:Inter,system-ui,Arial;color:#d7eaf6}
+  #root{height:100vh;display:grid;grid-template-columns:320px 1fr 300px;gap:0}
+  #view{position:relative;overflow:hidden}
+  canvas{display:block;width:100%;height:100%}
+  .glow{position:absolute;pointer-events:none;width:320px;height:320px;border-radius:50%;transform:translate(-50%,-50%);mix-blend-mode:screen;filter:blur(28px);transition:transform .08s linear,opacity .12s; background:radial-gradient(circle at 50% 40%, rgba(102,217,255,0.36), rgba(0,120,200,0.06) 30%, transparent 60%);}
+  .panel{padding:20px;background:linear-gradient(180deg,var(--panel), rgba(255,255,255,0.02));backdrop-filter:blur(6px);color:#d7eaf6;display:flex;flex-direction:column;height:100vh;overflow-y:auto}
+  .panel h2{margin:0 0 8px;font-size:18px;font-weight:700}
+  .panel h3{margin:16px 0 4px;font-size:14px;font-weight:600;color:var(--accent)}
+  .row{display:flex;align-items:center;gap:8px;margin:8px 0}
+  label{min-width:100px;font-size:13px;color:var(--muted);font-weight:600}
+  .slider{--w:160px;--h:12px;width:var(--w);height:var(--h);border-radius:999px;position:relative;background:linear-gradient(90deg,#04202a 0%, rgba(255,255,255,0.02) 50%, #0b3946 100%);box-shadow: inset 0 2px 6px rgba(0,0,0,0.6), 0 4px 18px rgba(0,0,0,0.6);display:flex;align-items:center;padding:3px}
+  .slider input[type=range]{width:100%;-webkit-appearance:none;appearance:none;background:transparent;outline:none}
+  .slider input[type=range]::-webkit-slider-runnable-track{height:6px;background:linear-gradient(90deg,var(--accent) 0%, var(--accent2) 80%); border-radius:999px; box-shadow:0 2px 10px rgba(102,217,255,0.12) inset}
+  .slider input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#fff,#e6f8ff);border:2px solid rgba(102,217,255,0.92);box-shadow:0 4px 18px rgba(102,217,255,0.25);cursor:pointer}
+  .slider input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:linear-gradient(180deg,#fff,#e6f8ff);border:2px solid rgba(102,217,255,0.92);box-shadow:0 4px 18px rgba(102,217,255,0.25);cursor:pointer}
+  .value{font-size:12px;color:var(--muted);min-width:40px;text-align:right;margin-left:4px}
+  .buttons{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}
+  .btn{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.06);cursor:pointer;color:#d7eaf6;box-shadow:0 4px 16px rgba(2,6,16,0.6);font-size:12px}
+  .btn.primary{background:linear-gradient(90deg,var(--accent),var(--accent2)); color:#022; font-weight:700; border:none}
+  .btn.danger{background:linear-gradient(90deg,var(--danger),#ff4757); color:#fff; font-weight:700; border:none}
+  .btn.active{background:linear-gradient(90deg,var(--warning),#f39c12); color:#333; font-weight:700}
+  .small{font-size:11px;color:var(--muted);margin:4px 0;line-height:1.3}
+  .info-panel{font-size:12px;line-height:1.4}
+  .info-panel h4{margin:12px 0 4px;font-size:13px;color:var(--accent);font-weight:600}
+  .info-panel p{margin:4px 0 8px;color:var(--muted)}
+  .info-panel .highlight{color:#d7eaf6;font-weight:600}
+  .mode-selector{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+  .checkbox{display:flex;align-items:center;gap:8px;margin:6px 0}
+  .checkbox input{margin:0}
+  footer{margin-top:auto;font-size:11px;color:#7ea7c6;padding-top:12px}
+  @media (max-width:1200px){#root{grid-template-columns:280px 1fr 280px} .panel{padding:16px}}
+</style>
+</head>
+<body>
+  <div id="root">
+    <!-- Left Control Panel -->
+    <aside class="panel">
+      <h2>Physics Controls</h2>
+      
+      <h3>Simulation Mode</h3>
+      <div class="mode-selector">
+        <button id="modeWave" class="btn active">Quantum Wave</button>
+        <button id="modeGravity" class="btn">Gravity Field</button>
+      </div>
+      
+      <div id="waveControls">
+        <h3>Wave Parameters</h3>
+        <div class="row"><label for="energy">Energy (n)</label><div class="slider"><input id="energy" type="range" min="1" max="12" step="1" value="1"></div><div class="value" id="energyVal">1</div></div>
+        <div class="row"><label for="width">Well width</label><div class="slider"><input id="width" type="range" min="80" max="800" step="1" value="300"></div><div class="value" id="widthVal">300</div></div>
+        <div class="row"><label for="amp">Amplitude</label><div class="slider"><input id="amp" type="range" min="1" max="200" step="1" value="60"></div><div class="value" id="ampVal">60</div></div>
+        <div class="checkbox"><input id="prob" type="checkbox" checked><label for="prob">Show probability</label></div>
+      </div>
+      
+      <div id="gravityControls" style="display:none">
+        <h3>Black Hole</h3>
+        <div class="row"><label for="bhMass">Mass</label><div class="slider"><input id="bhMass" type="range" min="1" max="50" step="0.5" value="15"></div><div class="value" id="bhMassVal">15.0</div></div>
+        <div class="row"><label for="bhSpin">Spin (a)</label><div class="slider"><input id="bhSpin" type="range" min="0" max="0.99" step="0.01" value="0.5"></div><div class="value" id="bhSpinVal">0.50</div></div>
+        <div class="checkbox"><input id="showEventHorizon" type="checkbox" checked><label for="showEventHorizon">Event Horizon</label></div>
+        <div class="checkbox"><input id="showAccretion" type="checkbox" checked><label for="showAccretion">Accretion Disk</label></div>
+        
+        <h3>Wormhole Pair</h3>
+        <div class="checkbox"><input id="enableWormholes" type="checkbox"><label for="enableWormholes">Enable Wormholes</label></div>
+        <div class="row"><label for="whSeparation">Separation</label><div class="slider"><input id="whSeparation" type="range" min="200" max="1000" step="10" value="500"></div><div class="value" id="whSeparationVal">500</div></div>
+        <div class="row"><label for="whRadius">Throat Size</label><div class="slider"><input id="whRadius" type="range" min="20" max="100" step="5" value="50"></div><div class="value" id="whRadiusVal">50</div></div>
+        
+        <h3>Test Particles</h3>
+        <div class="row"><label for="particleCount">Count</label><div class="slider"><input id="particleCount" type="range" min="0" max="200" step="10" value="50"></div><div class="value" id="particleCountVal">50</div></div>
+        <div class="checkbox"><input id="showTrails" type="checkbox" checked><label for="showTrails">Particle Trails</label></div>
+      </div>
+      
+      <h3>Simulation</h3>
+      <div class="row"><label for="speed">Speed</label><div class="slider"><input id="speed" type="range" min="0" max="3" step="0.01" value="1"></div><div class="value" id="speedVal">1.00</div></div>
+      <div class="checkbox"><input id="realtime" type="checkbox" checked><label for="realtime">Real-time</label></div>
+      
+      <div class="buttons">
+        <button id="playPause" class="btn">Pause</button>
+        <button id="resetSim" class="btn">Reset</button>
+        <button id="resetView" class="btn">Reset View</button>
+      </div>
+      
+      <div class="buttons">
+        <button id="addBlackHole" class="btn primary">Add Black Hole</button>
+        <button id="clearAll" class="btn danger">Clear All</button>
+      </div>
+      
+      <div class="small">Controls: Drag to orbit • Scroll to zoom • Click to place objects</div>
+    </aside>
+
+    <!-- Main View -->
+    <div id="view">
+      <canvas id="three"></canvas>
+      <div id="glow" class="glow" style="left:50%;top:50%;opacity:0.75"></div>
+    </div>
+
+    <!-- Right Info Panel -->
+    <aside class="panel info-panel">
+      <h2>Physics Guide</h2>
+      
+      <h4>Black Holes</h4>
+      <p>Massive objects that curve spacetime so extremely that nothing can escape beyond the <span class="highlight">event horizon</span>.</p>
+      <p><span class="highlight">Schwarzschild radius:</span> rs = 2GM/c²</p>
+      <p><span class="highlight">Hawking radiation:</span> Black holes emit radiation and slowly evaporate.</p>
+      
+      <h4>Kerr Black Holes</h4>
+      <p>Rotating black holes with <span class="highlight">spin parameter 'a'</span>. They drag spacetime around them (frame-dragging).</p>
+      <p>The ergosphere allows energy extraction via the Penrose process.</p>
+      
+      <h4>Wormholes</h4>
+      <p><span class="highlight">Einstein-Rosen bridges</span> are theoretical tunnels through spacetime connecting distant regions.</p>
+      <p>They require <span class="highlight">exotic matter</span> with negative energy density to remain stable.</p>
+      <p>Particles entering one mouth emerge from the other, potentially faster than light travel through normal space.</p>
+      
+      <h4>Geodesics</h4>
+      <p>Test particles follow curved paths called <span class="highlight">geodesics</span> in spacetime.</p>
+      <p>Near black holes: circular orbits, elliptical orbits, or spiral infall depending on initial conditions.</p>
+      
+      <h4>Accretion Physics</h4>
+      <p>Matter spiraling into black holes heats up via friction, emitting X-rays and forming bright <span class="highlight">accretion disks</span>.</p>
+      <p>The innermost stable circular orbit (ISCO) depends on the black hole's spin.</p>
+      
+      <h4>Quantum Effects</h4>
+      <p>The wave visualization shows quantum wavefunctions in potential wells, demonstrating wave-particle duality.</p>
+      <p><span class="highlight">Probability density</span> |ψ|² shows where particles are likely to be found.</p>
+      
+      <div class="small">
+        <p><strong>Interactive Features:</strong></p>
+        <p>• Click to place black holes</p>
+        <p>• Enable wormholes for teleportation</p>
+        <p>• Watch particles follow geodesics</p>
+        <p>• Adjust mass/spin for different effects</p>
+        <p>• Switch between quantum and relativistic physics</p>
+      </div>
+      
+      <footer>Advanced Physics Simulation • General Relativity • Quantum Mechanics</footer>
+    </aside>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    
+  if (typeof THREE === 'undefined') {
+    console.error('Three.js failed to load');
+  } else {
+    // Enhanced OrbitControls with better physics interaction
+    class AdvancedOrbitControls {
+      constructor(camera, domElement) {
+        this.camera = camera;
+        this.domElement = domElement;
+        this.target = new THREE.Vector3();
+        
+        this.rotateSpeed = 1.0;
+        this.zoomSpeed = 1.2;
+        this.dampingFactor = 0.05;
+        this.enableDamping = true;
+        
+        this.spherical = new THREE.Spherical();
+        this.sphericalDelta = new THREE.Spherical();
+        this.scale = 1;
+        this.zoomChanged = false;
+        
+        this.rotateStart = new THREE.Vector2();
+        this.rotateEnd = new THREE.Vector2();
+        this.rotateDelta = new THREE.Vector2();
+        
+        this.isMouseDown = false;
+        this.clickCallback = null;
+        
+        this.update();
+        this.addEventListeners();
+      }
+      
+      addEventListeners() {
+        this.domElement.addEventListener('mousedown', this.onMouseDown.bind(this));
+        this.domElement.addEventListener('mousemove', this.onMouseMove.bind(this));
+        this.domElement.addEventListener('mouseup', this.onMouseUp.bind(this));
+        this.domElement.addEventListener('wheel', this.onWheel.bind(this));
+        this.domElement.addEventListener('click', this.onClick.bind(this));
+      }
+      
+      onMouseDown(event) {
+        event.preventDefault();
+        this.isMouseDown = true;
+        this.rotateStart.set(event.clientX, event.clientY);
+      }
+      
+      onMouseMove(event) {
+        if (!this.isMouseDown) return;
+        event.preventDefault();
+        
+        this.rotateEnd.set(event.clientX, event.clientY);
+        this.rotateDelta.subVectors(this.rotateEnd, this.rotateStart);
+        
+        const element = this.domElement;
+        this.sphericalDelta.theta -= 2 * Math.PI * this.rotateDelta.x / element.clientHeight * this.rotateSpeed;
+        this.sphericalDelta.phi -= 2 * Math.PI * this.rotateDelta.y / element.clientHeight * this.rotateSpeed;
+        
+        this.rotateStart.copy(this.rotateEnd);
+      }
+      
+      onMouseUp(event) {
+        this.isMouseDown = false;
+      }
+      
+      onClick(event) {
+        if (this.clickCallback && Math.abs(this.rotateDelta.x) < 5 && Math.abs(this.rotateDelta.y) < 5) {
+          const rect = this.domElement.getBoundingClientRect();
+          const mouse = new THREE.Vector2(
+            ((event.clientX - rect.left) / rect.width) * 2 - 1,
+            -((event.clientY - rect.top) / rect.height) * 2 + 1
+          );
+          this.clickCallback(mouse);
+        }
+      }
+      
+      onWheel(event) {
+        event.preventDefault();
+        if (event.deltaY < 0) {
+          this.scale /= this.zoomSpeed;
+        } else {
+          this.scale *= this.zoomSpeed;
+        }
+        this.zoomChanged = true;
+      }
+      
+      reset() {
+        this.target.set(0, 0, 0);
+        this.camera.position.set(0, 140, 420);
+        this.camera.lookAt(this.target);
+        this.spherical.setFromVector3(this.camera.position);
+        this.scale = 1;
+      }
+      
+      update() {
+        const offset = new THREE.Vector3();
+        const quat = new THREE.Quaternion().setFromUnitVectors(
+          this.camera.up, new THREE.Vector3(0, 1, 0)
+        );
+        const position = this.camera.position;
+        
+        offset.copy(position).sub(this.target);
+        offset.applyQuaternion(quat);
+        
+        this.spherical.setFromVector3(offset);
+        
+        if (this.enableDamping) {
+          this.spherical.theta += this.sphericalDelta.theta * this.dampingFactor;
+          this.spherical.phi += this.sphericalDelta.phi * this.dampingFactor;
+        } else {
+          this.spherical.theta += this.sphericalDelta.theta;
+          this.spherical.phi += this.sphericalDelta.phi;
+        }
+        
+        this.spherical.phi = Math.max(0.01, Math.min(Math.PI - 0.01, this.spherical.phi));
+        
+        if (this.zoomChanged) {
+          if (this.enableDamping) {
+            this.spherical.radius *= (1 + (this.scale - 1) * this.dampingFactor);
+          } else {
+            this.spherical.radius *= this.scale;
+          }
+          this.scale = 1;
+          this.zoomChanged = false;
+        }
+        
+        this.spherical.radius = Math.max(50, Math.min(2000, this.spherical.radius));
+        
+        offset.setFromSpherical(this.spherical);
+        offset.applyQuaternion(quat.invert());
+        
+        position.copy(this.target).add(offset);
+        this.camera.lookAt(this.target);
+        
+        if (this.enableDamping) {
+          this.sphericalDelta.theta *= (1 - this.dampingFactor);
+          this.sphericalDelta.phi *= (1 - this.dampingFactor);
+        } else {
+          this.sphericalDelta.set(0, 0, 0);
+        }
+      }
+    }
+
+    // Physics simulation classes
+    class BlackHole {
+      constructor(position, mass, spin = 0) {
+        this.position = position.clone();
+        this.mass = mass;
+        this.spin = spin; // Kerr parameter 'a'
+        this.rs = 2 * mass; // Schwarzschild radius (G=M=c=1 units)
+        this.rErgo = mass + Math.sqrt(mass * mass - spin * spin); // Ergosphere
+        
+        this.createVisuals();
+      }
+      
+      createVisuals() {
+        this.group = new THREE.Group();
+        
+        // Event horizon (black sphere)
+        const horizonGeo = new THREE.SphereGeometry(this.rs * 0.5, 32, 32);
+        const horizonMat = new THREE.MeshBasicMaterial({ 
+          color: 0x000000,
+          transparent: true,
+          opacity: 0.95
+        });
+        this.horizonMesh = new THREE.Mesh(horizonGeo, horizonMat);
+        this.group.add(this.horizonMesh);
+        
+        // Accretion disk
+        this.createAccretionDisk();
+        
+        // Gravitational lensing ring
+        const ringGeo = new THREE.RingGeometry(this.rs * 1.5, this.rs * 1.6, 64);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x66d9ff,
+          transparent: true,
+          opacity: 0.3,
+          side: THREE.DoubleSide
+        });
+        this.lensingRing = new THREE.Mesh(ringGeo, ringMat);
+        this.lensingRing.rotation.x = Math.PI / 2;
+        this.group.add(this.lensingRing);
+        
+        this.group.position.copy(this.position);
+      }
+      
+      createAccretionDisk() {
+        // Multi-layered accretion disk
+        const diskGroup = new THREE.Group();
+        
+        for (let i = 0; i < 5; i++) {
+          const innerR = this.rs * (2 + i * 0.5);
+          const outerR = this.rs * (2.5 + i * 0.5);
+          
+          const diskGeo = new THREE.RingGeometry(innerR, outerR, 64);
+          const diskMat = new THREE.ShaderMaterial({
+            uniforms: {
+              time: { value: 0 },
+              innerRadius: { value: innerR },
+              outerRadius: { value: outerR },
+              colorHot: { value: new THREE.Color(0xffffff) },
+              colorCold: { value: new THREE.Color(0xff4400) }
+            },
+            vertexShader: `
+              varying vec2 vUv;
+              varying float vRadius;
+              void main() {
+                vUv = uv;
+                vec4 worldPos = modelMatrix * vec4(position, 1.0);
+                vRadius = length(worldPos.xz);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform float time;
+              uniform float innerRadius;
+              uniform float outerRadius;
+              uniform vec3 colorHot;
+              uniform vec3 colorCold;
+              varying vec2 vUv;
+              varying float vRadius;
+              void main() {
+                float r = length(vUv - 0.5) * 2.0;
+                float temp = 1.0 / (r + 0.1);
+                vec3 color = mix(colorCold, colorHot, temp);
+                
+                // Spiral pattern
+                float angle = atan(vUv.y - 0.5, vUv.x - 0.5);
+                float spiral = sin(angle * 8.0 - time * 2.0 + r * 10.0) * 0.3 + 0.7;
+                
+                // Opacity based on radius and turbulence
+                float opacity = (1.0 - smoothstep(0.4, 0.5, r)) * spiral * 0.8;
+                
+                gl_FragColor = vec4(color, opacity);
+              }
+            `,
+            transparent: true,
+            side: THREE.DoubleSide
+          });
+          
+          const diskMesh = new THREE.Mesh(diskGeo, diskMat);
+          diskMesh.rotation.x = Math.PI / 2;
+          diskGroup.add(diskMesh);
+        }
+        
+        this.accretionDisk = diskGroup;
+        this.group.add(diskGroup);
+      }
+      
+      updateAccretion(time) {
+        if (this.accretionDisk) {
+          this.accretionDisk.children.forEach((disk, i) => {
+            if (disk.material.uniforms) {
+              disk.material.uniforms.time.value = time * (1 + i * 0.2);
+            }
+          });
+          this.accretionDisk.rotation.y = time * 0.1 * (1 + this.spin);
+        }
+      }
+      
+      // Schwarzschild metric for geodesics
+      getGravitationalForce(pos) {
+        const r = pos.distanceTo(this.position);
+        if (r < this.rs) return new THREE.Vector3(0, 0, 0); // Inside event horizon
+        
+        const direction = new THREE.Vector3().subVectors(this.position, pos).normalize();
+        const force = this.mass / (r * r);
+        
+        // Frame dragging for Kerr metric
+        if (this.spin > 0) {
+          const cross = new THREE.Vector3().crossVectors(direction, new THREE.Vector3(0, 1, 0));
+          direction.add(cross.multiplyScalar(this.spin * 0.1 / r));
+        }
+        
+        return direction.multiplyScalar(force);
+      }
+    }
+
+    class Wormhole {
+      constructor(pos1, pos2, throatRadius) {
+        this.mouth1 = pos1.clone();
+        this.mouth2 = pos2.clone();
+        this.throatRadius = throatRadius;
+        this.createVisuals();
+      }
+      
+      createVisuals() {
+        this.group = new THREE.Group();
+        
+        // Create wormhole mouths
+        this.mouth1Mesh = this.createMouth(this.mouth1);
+        this.mouth2Mesh = this.createMouth(this.mouth2);
+        
+        this.group.add(this.mouth1Mesh);
+        this.group.add(this.mouth2Mesh);
+        
+        // Connection visualization
+        this.createConnection();
+      }
+      
+      createMouth(position) {
+        const mouthGroup = new THREE.Group();
+        
+        // Portal ring
+        const ringGeo = new THREE.TorusGeometry(this.throatRadius, this.throatRadius * 0.1, 16, 100);
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: 0x00ff88,
+          emissive: 0x004422
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        mouthGroup.add(ring);
+        
+        // Portal surface (flat disk with shader)
+        const portalGeo = new THREE.CircleGeometry(this.throatRadius * 0.9, 32);
+        const portalMat = new THREE.ShaderMaterial({
+          uniforms: {
+            time: { value: 0 },
+            radius: { value: this.throatRadius }
+          },
+          vertexShader: `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform float time;
+            uniform float radius;
+            varying vec2 vUv;
+            void main() {
+              vec2 center = vec2(0.5);
+              float dist = distance(vUv, center);
+              
+              // Ripple effect
+              float ripple = sin(dist * 20.0 - time * 3.0) * 0.5 + 0.5;
+              
+              // Color based on distance from center
+              vec3 color1 = vec3(0.0, 1.0, 0.5);
+              vec3 color2 = vec3(0.0, 0.3, 0.8);
+              vec3 color = mix(color1, color2, dist);
+              
+              // Opacity fades at edges
+              float opacity = (1.0 - smoothstep(0.3, 0.5, dist)) * ripple;
+              
+              gl_FragColor = vec4(color, opacity * 0.7);
+            }
+          `,
+          transparent: true,
+          side: THREE.DoubleSide
+        });
+        
+        const portal = new THREE.Mesh(portalGeo, portalMat);
+        mouthGroup.add(portal);
+        
+        mouthGroup.position.copy(position);
+        return mouthGroup;
+      }
+      
+      createConnection() {
+        // Visual connection between mouths (optional)
+        const points = [];
+        const segments = 50;
+        
+        for (let i = 0; i <= segments; i++) {
+          const t = i / segments;
+          const point = new THREE.Vector3().lerpVectors(this.mouth1, this.mouth2, t);
+          
+          // Add curvature to suggest spacetime distortion
+          point.y += Math.sin(t * Math.PI) * 20;
+          points.push(point);
+        }
+        
+        const connectionGeo = new THREE.BufferGeometry().setFromPoints(points);
+        const connectionMat = new THREE.LineBasicMaterial({
+          color: 0x00ff88,
+          transparent: true,
+          opacity: 0.2
+        });
+        
+        this.connectionLine = new THREE.Line(connectionGeo, connectionMat);
+        this.group.add(this.connectionLine);
+      }
+      
+      update(time) {
+        // Update portal animations
+        [this.mouth1Mesh, this.mouth2Mesh].forEach(mouth => {
+          const portal = mouth.children[1]; // Portal surface
+          if (portal && portal.material.uniforms) {
+            portal.material.uniforms.time.value = time;
+          }
+        });
+      }
+      
+      // Check if particle should teleport
+      checkTeleportation(particle) {
+        const dist1 = particle.position.distanceTo(this.mouth1);
+        const dist2 = particle.position.distanceTo(this.mouth2);
+        
+        if (dist1 < this.throatRadius && !particle.justTeleported) {
+          // Teleport from mouth1 to mouth2
+          const offset = new THREE.Vector3().subVectors(particle.position, this.mouth1);
+          particle.position.copy(this.mouth2).add(offset);
+          particle.justTeleported = true;
+          particle.teleportCooldown = 30; // Prevent immediate re-teleport
+          return true;
+        } else if (dist2 < this.throatRadius && !particle.justTeleported) {
+          // Teleport from mouth2 to mouth1
+          const offset = new THREE.Vector3().subVectors(particle.position, this.mouth2);
+          particle.position.copy(this.mouth1).add(offset);
+          particle.justTeleported = true;
+          particle.teleportCooldown = 30;
+          return true;
+        }
+        
+        // Reset teleport flag when far enough away
+        if (dist1 > this.throatRadius * 1.5 && dist2 > this.throatRadius * 1.5) {
+          if (particle.teleportCooldown > 0) {
+            particle.teleportCooldown--;
+          } else {
+            particle.justTeleported = false;
+          }
+        }
+        
+        return false;
+      }
+    }
+
+    class TestParticle {
+      constructor(position, velocity) {
+        this.position = position.clone();
+        this.velocity = velocity.clone();
+        this.trail = [];
+        this.maxTrailLength = 100;
+        this.justTeleported = false;
+        this.teleportCooldown = 0;
+        
+        this.createVisual();
+      }
+      
+      createVisual() {
+        const geo = new THREE.SphereGeometry(1, 8, 8);
+        const mat = new THREE.MeshBasicMaterial({
+          color: 0xffffff,
+          emissive: 0x444444
+        });
+        this.mesh = new THREE.Mesh(geo, mat);
+        
+        // Trail line
+        this.trailGeometry = new THREE.BufferGeometry();
+        this.trailMaterial = new THREE.LineBasicMaterial({
+          color: 0x66d9ff,
+          transparent: true,
+          opacity: 0.6
+        });
+        this.trailLine = new THREE.Line(this.trailGeometry, this.trailMaterial);
+      }
+      
+      update(blackHoles, wormholes, dt) {
+        // Store position for trail
+        this.trail.push(this.position.clone());
+        if (this.trail.length > this.maxTrailLength) {
+          this.trail.shift();
+        }
+        
+        // Calculate gravitational forces
+        const force = new THREE.Vector3();
+        
+        blackHoles.forEach(bh => {
+          const bhForce = bh.getGravitationalForce(this.position);
+          force.add(bhForce);
+        });
+        
+        // Update velocity and position (Leapfrog integration)
+        this.velocity.add(force.multiplyScalar(dt));
+        this.position.add(new THREE.Vector3().copy(this.velocity).multiplyScalar(dt));
+        
+        // Check wormhole teleportation
+        wormholes.forEach(wh => {
+          if (wh.checkTeleportation(this)) {
+            // Clear trail on teleport for visual clarity
+            this.trail = [this.position.clone()];
+          }
+        });
+        
+        // Update visuals
+        this.mesh.position.copy(this.position);
+        this.updateTrail();
+      }
+      
+      updateTrail() {
+        if (this.trail.length < 2) return;
+        
+        const positions = new Float32Array(this.trail.length * 3);
+        this.trail.forEach((pos, i) => {
+          positions[i * 3] = pos.x;
+          positions[i * 3 + 1] = pos.y;
+          positions[i * 3 + 2] = pos.z;
+        });
+        
+        this.trailGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      }
+    }
+
+    // Main application setup
+    const canvas = document.getElementById('three');
+    const glowEl = document.getElementById('glow');
+
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
+    camera.position.set(0, 140, 420);
+
+    const controls = new AdvancedOrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+
+    // Lighting
+    const hemi = new THREE.HemisphereLight(0x445566, 0x000000, 0.6);
+    scene.add(hemi);
+    const cursorLight = new THREE.PointLight(0x66d9ff, 1.8, 1000, 2);
+    cursorLight.position.set(0, 120, 120);
+    scene.add(cursorLight);
+    const ambient = new THREE.AmbientLight(0x223344, 0.6);
+    scene.add(ambient);
+
+    // Environment
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(2000, 2000),
+      new THREE.MeshStandardMaterial({
+        color: 0x050617,
+        metalness: 0.06,
+        roughness: 0.8
+      })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -120;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(2000, 40, 0x18202b, 0x101218);
+    grid.material.opacity = 0.06;
+    grid.material.transparent = true;
+    scene.add(grid);
+
+    // Simulation state
+    const state = {
+      mode: 'wave', // 'wave' or 'gravity'
+      playing: true,
+      // Wave parameters
+      n: 1, L: 300, amp: 60, speed: 1, segments: 320, showProb: true,
+      // Gravity parameters
+      bhMass: 15, bhSpin: 0.5, showEventHorizon: true, showAccretion: true,
+      enableWormholes: false, whSeparation: 500, whRadius: 50,
+      particleCount: 50, showTrails: true, realtime: true
+    };
+
+    // Physics objects
+    let blackHoles = [];
+    let wormholes = [];
+    let particles = [];
+    let ribbonMesh = null;
+
+    // UI elements
+    const ui = {
+      // Mode
+      modeWave: document.getElementById('modeWave'),
+      modeGravity: document.getElementById('modeGravity'),
+      waveControls: document.getElementById('waveControls'),
+      gravityControls: document.getElementById('gravityControls'),
+      
+      // Wave controls
+      energy: document.getElementById('energy'),
+      width: document.getElementById('width'),
+      amp: document.getElementById('amp'),
+      prob: document.getElementById('prob'),
+      
+      // Gravity controls
+      bhMass: document.getElementById('bhMass'),
+      bhSpin: document.getElementById('bhSpin'),
+      showEventHorizon: document.getElementById('showEventHorizon'),
+      showAccretion: document.getElementById('showAccretion'),
+      enableWormholes: document.getElementById('enableWormholes'),
+      whSeparation: document.getElementById('whSeparation'),
+      whRadius: document.getElementById('whRadius'),
+      particleCount: document.getElementById('particleCount'),
+      showTrails: document.getElementById('showTrails'),
+      
+      // Common
+      speed: document.getElementById('speed'),
+      realtime: document.getElementById('realtime'),
+      playPause: document.getElementById('playPause'),
+      resetSim: document.getElementById('resetSim'),
+      resetView: document.getElementById('resetView'),
+      addBlackHole: document.getElementById('addBlackHole'),
+      clearAll: document.getElementById('clearAll'),
+      
+      // Value displays
+      energyVal: document.getElementById('energyVal'),
+      widthVal: document.getElementById('widthVal'),
+      ampVal: document.getElementById('ampVal'),
+      speedVal: document.getElementById('speedVal'),
+      bhMassVal: document.getElementById('bhMassVal'),
+      bhSpinVal: document.getElementById('bhSpinVal'),
+      whSeparationVal: document.getElementById('whSeparationVal'),
+      whRadiusVal: document.getElementById('whRadiusVal'),
+      particleCountVal: document.getElementById('particleCountVal')
+    };
+
+    function updateDisplays() {
+      ui.energyVal.textContent = state.n;
+      ui.widthVal.textContent = state.L;
+      ui.ampVal.textContent = state.amp;
+      ui.speedVal.textContent = state.speed.toFixed(2);
+      ui.bhMassVal.textContent = state.bhMass.toFixed(1);
+      ui.bhSpinVal.textContent = state.bhSpin.toFixed(2);
+      ui.whSeparationVal.textContent = state.whSeparation;
+      ui.whRadiusVal.textContent = state.whRadius;
+      ui.particleCountVal.textContent = state.particleCount;
+    }
+
+    function switchMode(newMode) {
+      state.mode = newMode;
+      
+      if (newMode === 'wave') {
+        ui.modeWave.classList.add('active');
+        ui.modeGravity.classList.remove('active');
+        ui.waveControls.style.display = 'block';
+        ui.gravityControls.style.display = 'none';
+        
+        // Show wave, hide gravity objects
+        if (ribbonMesh) ribbonMesh.visible = true;
+        blackHoles.forEach(bh => bh.group.visible = false);
+        wormholes.forEach(wh => wh.group.visible = false);
+        particles.forEach(p => {
+          p.mesh.visible = false;
+          p.trailLine.visible = false;
+        });
+        
+      } else {
+        ui.modeGravity.classList.add('active');
+        ui.modeWave.classList.remove('active');
+        ui.waveControls.style.display = 'none';
+        ui.gravityControls.style.display = 'block';
+        
+        // Hide wave, show gravity objects
+        if (ribbonMesh) ribbonMesh.visible = false;
+        blackHoles.forEach(bh => bh.group.visible = true);
+        wormholes.forEach(wh => wh.group.visible = true);
+        particles.forEach(p => {
+          p.mesh.visible = true;
+          p.trailLine.visible = state.showTrails;
+        });
+        
+        // Initialize gravity simulation if empty
+        if (blackHoles.length === 0) {
+          addBlackHole(new THREE.Vector3(0, 0, 0));
+        }
+        if (particles.length === 0) {
+          generateParticles();
+        }
+      }
+    }
+
+    function buildQuantumWave() {
+      if (ribbonMesh) {
+        scene.remove(ribbonMesh);
+        ribbonMesh.geometry.dispose();
+        ribbonMesh.material.dispose();
+        ribbonMesh = null;
+      }
+
+      const seg = Math.max(8, Math.floor(state.segments));
+      const L = state.L;
+
+      const positions = new Float32Array((seg + 1) * 6);
+      const uvs = new Float32Array((seg + 1) * 4);
+      const indices = [];
+
+      for (let i = 0; i <= seg; i++) {
+        const x = (i / seg - 0.5) * L;
+        positions[i * 6 + 0] = x; positions[i * 6 + 1] = 0; positions[i * 6 + 2] = -8;
+        positions[i * 6 + 3] = x; positions[i * 6 + 4] = 0; positions[i * 6 + 5] = 8;
+        uvs[i * 4 + 0] = i / seg; uvs[i * 4 + 1] = 0;
+        uvs[i * 4 + 2] = i / seg; uvs[i * 4 + 3] = 1;
+      }
+      for (let i = 0; i < seg; i++) {
+        const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1;
+        indices.push(a, c, b); indices.push(c, d, b);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          time: { value: 0 },
+          n: { value: state.n },
+          L: { value: state.L },
+          amp: { value: state.amp },
+          speed: { value: state.speed },
+          colorA: { value: new THREE.Color(0x66d9ff) },
+          colorB: { value: new THREE.Color(0x032b4a) },
+          showProb: { value: state.showProb ? 1 : 0 }
+        },
+        vertexShader: `
+          uniform float time; 
+          uniform float n; 
+          uniform float L; 
+          uniform float amp; 
+          uniform float speed;
+          varying float vProb; 
+          varying float vU;
+          void main(){
+            vec3 p = position;
+            float x = p.x + L*0.5;
+            float k = 3.141592653589793 * n / L;
+            float phase = cos(2.0 * 3.141592653589793 * time * speed);
+            float psi = sin(k * x);
+            float y = amp * psi * phase;
+            p.y += y;
+            vProb = psi * psi;
+            vU = (p.x + L*0.5) / L;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0);
+          }
+        `,
+        fragmentShader: `
+          uniform vec3 colorA; 
+          uniform vec3 colorB; 
+          uniform float showProb;
+          varying float vProb; 
+          varying float vU;
+          void main(){
+            float p = clamp(vProb, 0.0, 1.0);
+            vec3 base = mix(colorB, colorA, smoothstep(0.0, 1.0, p));
+            float stripe = abs(fract(vU * 40.0) - 0.5);
+            base *= 1.0 - 0.08 * stripe;
+            if(showProb < 0.5) base = mix(vec3(0.02,0.15,0.28), colorA, 0.7);
+            gl_FragColor = vec4(base, 1.0);
+          }
+        `,
+        side: THREE.DoubleSide
+      });
+
+      ribbonMesh = new THREE.Mesh(geo, mat);
+      ribbonMesh.rotation.x = -0.12;
+      ribbonMesh.position.y = 0;
+      ribbonMesh.visible = (state.mode === 'wave');
+      scene.add(ribbonMesh);
+    }
+
+    function addBlackHole(position) {
+      const bh = new BlackHole(position, state.bhMass, state.bhSpin);
+      bh.group.visible = (state.mode === 'gravity');
+      blackHoles.push(bh);
+      scene.add(bh.group);
+      return bh;
+    }
+
+    function addWormhole() {
+      if (wormholes.length > 0) {
+        // Remove existing wormhole
+        wormholes.forEach(wh => scene.remove(wh.group));
+        wormholes = [];
+      }
+      
+      const pos1 = new THREE.Vector3(-state.whSeparation / 2, 50, 0);
+      const pos2 = new THREE.Vector3(state.whSeparation / 2, 50, 0);
+      const wh = new Wormhole(pos1, pos2, state.whRadius);
+      wh.group.visible = (state.mode === 'gravity');
+      wormholes.push(wh);
+      scene.add(wh.group);
+    }
+
+    function generateParticles() {
+      // Clear existing particles
+      particles.forEach(p => {
+        scene.remove(p.mesh);
+        scene.remove(p.trailLine);
+      });
+      particles = [];
+
+      for (let i = 0; i < state.particleCount; i++) {
+        // Random positions around the scene
+        const angle = (i / state.particleCount) * Math.PI * 2;
+        const radius = 100 + Math.random() * 200;
+        const position = new THREE.Vector3(
+          Math.cos(angle) * radius,
+          (Math.random() - 0.5) * 50,
+          Math.sin(angle) * radius
+        );
+
+        // Initial orbital velocity
+        const speed = Math.sqrt(15 / radius) * (0.8 + Math.random() * 0.4); // Roughly orbital
+        const velocity = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(speed);
+
+        const particle = new TestParticle(position, velocity);
+        particle.mesh.visible = (state.mode === 'gravity');
+        particle.trailLine.visible = (state.mode === 'gravity' && state.showTrails);
+        
+        particles.push(particle);
+        scene.add(particle.mesh);
+        scene.add(particle.trailLine);
+      }
+    }
+
+    function clearAll() {
+      // Clear black holes
+      blackHoles.forEach(bh => scene.remove(bh.group));
+      blackHoles = [];
+      
+      // Clear wormholes
+      wormholes.forEach(wh => scene.remove(wh.group));
+      wormholes = [];
+      
+      // Clear particles
+      particles.forEach(p => {
+        scene.remove(p.mesh);
+        scene.remove(p.trailLine);
+      });
+      particles = [];
+    }
+
+   
+    // Press 'B' to add a black hole instead of clicking
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyB" && state.mode === "gravity") {
+    const pos = new THREE.Vector3(
+      (Math.random() - 0.5) * 200,
+      0,
+      (Math.random() - 0.5) * 200
+    );
+    addBlackHole(pos);
+  }
+});
+
+
+    // Cursor interaction
+    function onPointerMove(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      const target = new THREE.Vector3(x * 200, 80, -y * 200 + 120);
+      cursorLight.position.lerp(target, 0.28);
+
+
+      glowEl.style.left = `${e.clientX}px`;
+      glowEl.style.top = `${e.clientY}px`;
+      glowEl.style.transform = `translate(-50%,-50%) scale(${1 + Math.abs(x) * 0.22})`;
+      glowEl.style.opacity = '0.95';
+    }
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerleave', () => { glowEl.style.opacity = '0'; });
+    window.addEventListener('pointerenter', () => { glowEl.style.opacity = '0.85'; });
+
+    // UI Event Handlers
+    ui.modeWave.addEventListener('click', () => switchMode('wave'));
+    ui.modeGravity.addEventListener('click', () => switchMode('gravity'));
+
+    // Wave controls
+    ['energy', 'width', 'amp', 'speed'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        const value = Number(document.getElementById(id).value);
+        if (id === 'energy') state.n = value;
+        else if (id === 'width') state.L = value;
+        else if (id === 'amp') state.amp = value;
+        else if (id === 'speed') state.speed = value;
+
+        updateDisplays();
+
+        if (id === 'width') {
+          buildQuantumWave();
+        } else if (ribbonMesh && ribbonMesh.material && ribbonMesh.material.uniforms) {
+          ribbonMesh.material.uniforms.n.value = state.n;
+          ribbonMesh.material.uniforms.L.value = state.L;
+          ribbonMesh.material.uniforms.amp.value = state.amp;
+          ribbonMesh.material.uniforms.speed.value = state.speed;
+        }
+      });
+    });
+
+    ui.prob.addEventListener('change', () => {
+      state.showProb = ui.prob.checked;
+      if (ribbonMesh && ribbonMesh.material) {
+        ribbonMesh.material.uniforms.showProb.value = state.showProb ? 1 : 0;
+      }
+    });
+
+    // Gravity controls
+    ['bhMass', 'bhSpin', 'whSeparation', 'whRadius', 'particleCount'].forEach(id => {
+      document.getElementById(id).addEventListener('input', () => {
+        const value = Number(document.getElementById(id).value);
+        if (id === 'bhMass') state.bhMass = value;
+        else if (id === 'bhSpin') state.bhSpin = value;
+        else if (id === 'whSeparation') state.whSeparation = value;
+        else if (id === 'whRadius') state.whRadius = value;
+        else if (id === 'particleCount') {
+          state.particleCount = value;
+          generateParticles();
+        }
+
+        updateDisplays();
+
+        if (id === 'whSeparation' || id === 'whRadius') {
+          if (state.enableWormholes) addWormhole();
+        }
+      });
+    });
+
+    ui.enableWormholes.addEventListener('change', () => {
+      state.enableWormholes = ui.enableWormholes.checked;
+      if (state.enableWormholes) {
+        addWormhole();
+      } else {
+        wormholes.forEach(wh => scene.remove(wh.group));
+        wormholes = [];
+      }
+    });
+
+    ui.showTrails.addEventListener('change', () => {
+      state.showTrails = ui.showTrails.checked;
+      particles.forEach(p => {
+        p.trailLine.visible = state.showTrails && state.mode === 'gravity';
+      });
+    });
+
+    ui.realtime.addEventListener('change', () => {
+      state.realtime = ui.realtime.checked;
+    });
+
+    // Control buttons
+    ui.playPause.addEventListener('click', () => {
+      state.playing = !state.playing;
+      ui.playPause.textContent = state.playing ? 'Pause' : 'Play';
+    });
+
+    ui.resetSim.addEventListener('click', () => {
+      if (state.mode === 'gravity') {
+        generateParticles();
+      }
+    });
+
+    ui.resetView.addEventListener('click', () => {
+      controls.reset();
+    });
+
+    ui.addBlackHole.addEventListener('click', () => {
+      if (state.mode === 'gravity') {
+        const pos = new THREE.Vector3(
+          (Math.random() - 0.5) * 200,
+          0,
+          (Math.random() - 0.5) * 200
+        );
+        addBlackHole(pos);
+      }
+    });
+
+    ui.clearAll.addEventListener('click', () => {
+      clearAll();
+    });
+
+    // Resize handler
+    function resize() {
+      const view = document.getElementById('view');
+      const w = view.clientWidth;
+      const h = view.clientHeight;
+      renderer.setSize(w, h);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Initialize
+    buildQuantumWave();
+    switchMode('wave');
+    updateDisplays();
+
+    // Animation loop
+    const clock = new THREE.Clock();
+    let lastTime = 0;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const currentTime = clock.getElapsedTime();
+      const deltaTime = Math.min(currentTime - lastTime, 0.016); // Cap at ~60fps
+      lastTime = currentTime;
+
+      if (state.playing) {
+        const timeScale = state.realtime ? state.speed : state.speed * 0.6;
+        const simTime = currentTime * timeScale;
+
+        if (state.mode === 'wave') {
+          // Update quantum wave
+          if (ribbonMesh && ribbonMesh.material && ribbonMesh.material.uniforms) {
+            ribbonMesh.material.uniforms.time.value = simTime;
+          }
+        } else {
+          // Update gravity simulation
+          const dt = deltaTime * state.speed * 10; // Physics timestep
+
+          // Update black holes
+          blackHoles.forEach(bh => {
+            bh.updateAccretion(simTime);
+          });
+
+          // Update wormholes
+          wormholes.forEach(wh => {
+            wh.update(simTime);
+          });
+
+          // Update particles
+          particles.forEach(particle => {
+            particle.update(blackHoles, wormholes, dt);
+          });
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        state.playing = !state.playing;
+        ui.playPause.textContent = state.playing ? 'Pause' : 'Play';
+      } else if (e.code === 'KeyR') {
+        e.preventDefault();
+        controls.reset();
+      } else if (e.code === 'KeyC') {
+        e.preventDefault();
+        clearAll();
+      } else if (e.code === 'Digit1') {
+        e.preventDefault();
+        switchMode('wave');
+      } else if (e.code === 'Digit2') {
+        e.preventDefault();
+        switchMode('gravity');
+      }
+    });
+  }
+  </script>
+</body>
+</html>
